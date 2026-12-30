@@ -108,12 +108,14 @@ jobs:
         if_true: export FOX_VERSION="${{ github.event.inputs.ORANGEFOX_VERSION }}"
         if_false: echo $FOX_VERSION
 
-    - name: Dowload latest Magisk #Dowload Magisk if is dont found
+    - name: Unduh Magisk v31.1
       uses: robinraju/release-downloader@v1.8
-      id: magisk_dowload
+      id: magisk_download
       with:
-        latest: true
-        fileName: "*.apk"
+        repository: topjohnwu/Magisk
+        tag: v31.1
+        fileName: "Magisk-v31.1.apk"
+
 
     - name: Set Release name
       id: release_name
