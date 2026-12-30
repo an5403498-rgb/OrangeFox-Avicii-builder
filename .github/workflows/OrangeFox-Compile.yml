@@ -1,11 +1,5 @@
 name: OrangeFox - Build
 
-# Credits to:
-# https://github.com/TeamWin
-# https://gitlab.com/OrangeFox
-# https://github.com/azwhikaru for Recovery Builder Template
-# And all Contributors in every repositories I used
-
 on:
   workflow_dispatch:
     inputs:
@@ -15,10 +9,10 @@ on:
         default: '12.1'
         type: choice
         options:
-        - 12.1
-        - 11.0
-        - 10.0
-        - 9.0
+          - 12.1
+          - 11.0
+          - 10.0
+          - 9.0
       DEVICE_TREE:
         description: 'Custom Recovery Tree'
         required: true
@@ -34,7 +28,7 @@ on:
       ORANGEFOX_VERSION:
         description: 'Specify your OrangeFox Version'
         required: true
-        default: 'R11_x' #If not change use the vendorsetup one
+        default: 'R11_x'
       DEVICE_NAME:
         description: 'Specify your Device Codename.'
         required: true
@@ -45,141 +39,154 @@ on:
         default: 'recovery'
         type: choice
         options:
-        - boot
-        - recovery
-        - vendorboot
+          - boot
+          - recovery
+          - vendorboot
 
 jobs:
   build:
     name: Build OFRP by ${{ github.actor }}
     runs-on: ubuntu-latest
     if: github.event.repository.owner.id == github.event.sender.id
+
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
     permissions:
       contents: write
+
     steps:
-    - name: Checkout
-      uses: actions/checkout@v3
-              
-    - name: Clean-up
-      uses: rokibhasansagar/slimhub_actions@main
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    - name: Swap Space
-      uses: pierotofy/set-swap-space@master
-      with:
-        swap-size-gb: 12
-      
-    - name: Build Environment
-      run: |
-        sudo apt install aria2 -y
-        git clone https://gitlab.com/OrangeFox/misc/scripts
-        cd scripts
-        sudo bash setup/android_build_env.sh
-      
-    - name: Set-up Manifest
-      run: |
-        mkdir -p ${GITHUB_WORKSPACE}/OrangeFox
-        cd ${GITHUB_WORKSPACE}/OrangeFox
-        git config --global user.name "sreeshankark"
-        git config --global user.email "sreeshankark@exemple.com"
-        git clone https://gitlab.com/OrangeFox/sync.git
-        cd sync
-        ./orangefox_sync.sh --branch ${{ github.event.inputs.MANIFEST_BRANCH }} --path ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
+      - name: Clean-up
+        uses: rokibhasansagar/slimhub_actions@main
 
-    - name: Clone Device Tree
-      run: |
-        cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
-        git clone ${{ github.event.inputs.DEVICE_TREE }} -b ${{ github.event.inputs.DEVICE_TREE_BRANCH }} ./${{ github.event.inputs.DEVICE_PATH }}
+      - name: Swap Space
+        uses: pierotofy/set-swap-space@master
+        with:
+          swap-size-gb: 12
 
-    - name: Check Manifest Branch
-      uses: haya14busa/action-cond@v1
-      id: fox_branch
-      with:
-        cond: ${{ github.event.inputs.MANIFEST_BRANCH == '11.0' || github.event.inputs.MANIFEST_BRANCH == '12.1' }}
-        if_true: lunch twrp_${{ github.event.inputs.DEVICE_NAME }}-eng && make clean && mka adbd ${{ github.event.inputs.BUILD_TARGET }}image
-        if_false: lunch omni_${{ github.event.inputs.DEVICE_NAME }}-eng && make clean && mka ${{ github.event.inputs.BUILD_TARGET }}image
+      - name: Build Environment
+        run: |
+          sudo apt update
+          sudo apt install aria2 -y
+          git clone https://gitlab.com/OrangeFox/misc/scripts
+          cd scripts
+          sudo bash setup/android_build_env.sh
 
-    - name: Release Version was set?
-      uses: haya14busa/action-cond@v1
-      id: fox_release
-      with:
-        cond: ${{ github.event.inputs.ORANGEFOX_VERSION != 'R11_x'}}
-        if_true: export FOX_VERSION="${{ github.event.inputs.ORANGEFOX_VERSION }}"
-        if_false: echo $FOX_VERSION
+      - name: Set-up Manifest
+        run: |
+          mkdir -p ${GITHUB_WORKSPACE}/OrangeFox
+          cd ${GITHUB_WORKSPACE}/OrangeFox
 
-    - name: Unduh Magisk v31.1
-      uses: robinraju/release-downloader@v1.8
-      id: magisk_download
-      with:
-        repository: topjohnwu/Magisk
-        tag: v31.1
-        fileName: "Magisk-v31.1.apk"
+          git config --global user.name "an5403498-rgb"
+          git config --global user.email "an5403498@example.com"
 
+          git clone https://gitlab.com/OrangeFox/sync.git
+          cd sync
 
-    - name: Set Release name
-      id: release_name
-      run: |
-        echo $FOX_VERSION >> "$GITHUB_OUTPUT"
-        
-    - name: Building OrangeFox
-      run: |
-        cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
-        set +e
-        source build/envsetup.sh
-        ${{ steps.fox_release.outputs.value }}
-        set -e
-        mkdir -p "$GITHUB_WORKSPACE/Magisk"
-        cd "$GITHUB_WORKSPACE/Magisk"
-        echo "=== Hasil Download ==="
-        ls -la
-        if [ ! -f "Magisk-v31.1.apk" ]; then
-        echo "::error::Magisk v31.1 tidak terunduh!"
-        exit 1
-        fi
-        # HANYA tes! Belum tentu valid untuk OFRP
-        cp -f "Magisk-v31.1.apk" "Magisk-v31.1.zip"
-        export FOX_USE_SPECIFIC_MAGISK_ZIP="$GITHUB_WORKSPACE/Magisk/Magisk-v31.1.zip"
-        echo "Pakai: $FOX_USE_SPECIFIC_MAGISK_ZIP"
+          ./orangefox_sync.sh --branch ${{ github.event.inputs.MANIFEST_BRANCH }} --path ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
 
-        cd $GITHUB_WORKSPACE/OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
-          export FOX_USE_SPECIFIC_MAGISK_ZIP=${GITHUB_WORKSPACE}/magisk/Magisk-v26.3.zip
-        else
-          cd ${GITHUB_WORKSPACE}/Magisk/ 
-          ${{ steps.magisk.outputs.value }}
-          mv Magisk.*.apk Magisk.zip
+      - name: Clone Device Tree
+        run: |
           cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
-          export FOX_USE_SPECIFIC_MAGISK_ZIP=${GITHUB_WORKSPACE}/magisk/Magisk.zip
-        fi
-        ${{ steps.fox_branch.outputs.value }}
+          git clone ${{ github.event.inputs.DEVICE_TREE }} -b ${{ github.event.inputs.DEVICE_TREE_BRANCH }} ./${{ github.event.inputs.DEVICE_PATH }}
 
-    - name: Set Build Date # For Build Date Info, currently using Asia/Manila
-      run: |
-        echo "BUILD_DATE=$(TZ=Asia/Manila date +%Y%m%d)" >> $GITHUB_ENV
+      - name: Check Manifest Branch
+        uses: haya14busa/action-cond@v1
+        id: fox_branch
+        with:
+          cond: ${{ github.event.inputs.MANIFEST_BRANCH == '11.0' || github.event.inputs.MANIFEST_BRANCH == '12.1' }}
+          if_true: lunch twrp_${{ github.event.inputs.DEVICE_NAME }}-eng && make clean && mka adbd ${{ github.event.inputs.BUILD_TARGET }}image
+          if_false: lunch omni_${{ github.event.inputs.DEVICE_NAME }}-eng && make clean && mka ${{ github.event.inputs.BUILD_TARGET }}image
 
-    - name: Check if Recovery Exist
-      run: |
-        cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
-        if [ -f out/target/product/${{ github.event.inputs.DEVICE_NAME }}/OrangeFox*.img ]; then
+      - name: Release Version was set?
+        uses: haya14busa/action-cond@v1
+        id: fox_release
+        with:
+          cond: ${{ github.event.inputs.ORANGEFOX_VERSION != 'R11_x' }}
+          if_true: export FOX_VERSION="${{ github.event.inputs.ORANGEFOX_VERSION }}"
+          if_false: echo $FOX_VERSION
+
+      - name: Unduh Magisk v31.1
+        uses: robinraju/release-downloader@v1.8
+        id: magisk_download
+        with:
+          repository: topjohnwu/Magisk
+          tag: v31.1
+          fileName: "Magisk-v31.1.apk"
+          out-file-path: "Magisk"
+
+      - name: Set Release name
+        id: release_name
+        run: |
+          echo "$FOX_VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Building OrangeFox
+        run: |
+          cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
+
+          set +e
+          source build/envsetup.sh
+          ${{ steps.fox_release.outputs.value }}
+          set -e
+
+          echo "=== Cek Magisk ==="
+          ls -la "$GITHUB_WORKSPACE/Magisk"
+
+          MAGISK_APK="$GITHUB_WORKSPACE/Magisk/Magisk-v31.1.apk"
+          MAGISK_ZIP="$GITHUB_WORKSPACE/Magisk/Magisk-v31.1.zip"
+
+          if [ ! -f "$MAGISK_APK" ]; then
+            echo "::error::Magisk v31.1 APK tidak ketemu!"
+            find "$GITHUB_WORKSPACE" -iname "*magisk*"
+            exit 1
+          fi
+
+          # HANYA tes! Belum tentu valid sebagai OFRP addon
+          cp -f "$MAGISK_APK" "$MAGISK_ZIP"
+
+          if [ ! -f "$MAGISK_ZIP" ]; then
+            echo "::error::Gagal siapkan Magisk!"
+            exit 1
+          fi
+
+          export FOX_USE_SPECIFIC_MAGISK_ZIP="$MAGISK_ZIP"
+          echo "Pakai Magisk: $FOX_USE_SPECIFIC_MAGISK_ZIP"
+
+          ${{ steps.fox_branch.outputs.value }}
+
+      - name: Set Build Date
+        run: |
+          echo "BUILD_DATE=$(TZ=Asia/Manila date +%Y%m%d)" >> $GITHUB_ENV
+
+      - name: Check if Recovery Exist
+        run: |
+          cd ${GITHUB_WORKSPACE}/OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
+
+          if [ -f out/target/product/${{ github.event.inputs.DEVICE_NAME }}/OrangeFox*.img ]; then
             echo "CHECK_IMG_IS_OK=true" >> $GITHUB_ENV
-        else
+          else
             echo "Recovery out directory is empty."
-        fi
-        if [ -f out/target/product/${{ github.event.inputs.DEVICE_NAME }}/OrangeFox*.zip ]; then
-            echo "CHECK_ZIP_IS_OK=true" >> $GITHUB_ENV
-        else
-            echo "Recovery out directory is empty."
-        fi
+          fi
 
-    - name: Upload to Release
-      if: env.CHECK_IMG_IS_OK == 'true' && env.CHECK_ZIP_IS_OK == 'true'
-      uses: softprops/action-gh-release@v1
-      with:
-        files: |
-          OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/OrangeFox*.img
-          OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/OrangeFox*.zip
-        name: Unofficial OrangeFox ${{ github.event.outputs.release_name }} for ${{ github.event.inputs.DEVICE_NAME }} // ${{ env.BUILD_DATE }}
-        tag_name: ${{ github.run_id }}
-        body: |
-          Build: fox_${{ github.event.inputs.MANIFEST_BRANCH }}
-          Device: ${{ github.event.inputs.DEVICE_TREE }}/tree/${{ github.event.inputs.DEVICE_TREE_BRANCH }}
+          if [ -f out/target/product/${{ github.event.inputs.DEVICE_NAME }}/OrangeFox*.zip ]; then
+            echo "CHECK_ZIP_IS_OK=true" >> $GITHUB_ENV
+          else
+            echo "Recovery out directory is empty."
+          fi
+
+      - name: Upload to Release
+        if: env.CHECK_IMG_IS_OK == 'true' && env.CHECK_ZIP_IS_OK == 'true'
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/OrangeFox*.img
+            OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}/out/target/product/${{ github.event.inputs.DEVICE_NAME }}/OrangeFox*.zip
+          name: Unofficial OrangeFox ${{ steps.release_name.outputs.value }} for ${{ github.event.inputs.DEVICE_NAME }} // ${{ env.BUILD_DATE }}
+          tag_name: ${{ github.run_id }}
+          body: |
+            Build: fox_${{ github.event.inputs.MANIFEST_BRANCH }}
+            Device: ${{ github.event.inputs.DEVICE_TREE }}/tree/${{ github.event.inputs.DEVICE_TREE_BRANCH }}
+            Magisk: v31.1 (experimental)
