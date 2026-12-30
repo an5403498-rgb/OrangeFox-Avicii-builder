@@ -13,26 +13,32 @@ on:
           - 11.0
           - 10.0
           - 9.0
+
       DEVICE_TREE:
         description: 'Custom Recovery Tree'
         required: true
-        default: 'https://github.com/sreeshankark/android_device_oneplus_avicii-orangefox.git'
+        default: 'https://github.com/an5403498-rgb/your-device-tree.git'
+
       DEVICE_TREE_BRANCH:
         description: 'Custom Recovery Tree Branch'
         required: true
-        default: 'android-12.1'
+        default: 'fox_12.1'
+
       DEVICE_PATH:
         description: 'Specify your device path.'
         required: true
-        default: 'device/oneplus/avicii'
+        default: 'device/samsung/a2corelte'
+
       ORANGEFOX_VERSION:
-        description: 'Specify your OrangeFox Version'
-        required: true
+        description: 'Not used anymore (FOX_VERSION obsolete)'
+        required: false
         default: 'R11_x'
+
       DEVICE_NAME:
         description: 'Specify your Device Codename.'
         required: true
-        default: 'avicii'
+        default: 'a2corelte'
+
       BUILD_TARGET:
         description: 'Specify your Build Target'
         required: true
@@ -101,14 +107,6 @@ jobs:
           if_true: lunch twrp_${{ github.event.inputs.DEVICE_NAME }}-eng && make clean && mka adbd ${{ github.event.inputs.BUILD_TARGET }}image
           if_false: lunch omni_${{ github.event.inputs.DEVICE_NAME }}-eng && make clean && mka ${{ github.event.inputs.BUILD_TARGET }}image
 
-      - name: Release Version was set?
-        uses: haya14busa/action-cond@v1
-        id: fox_release
-        with:
-          cond: ${{ github.event.inputs.ORANGEFOX_VERSION != 'R11_x' }}
-          if_true: export FOX_VERSION="${{ github.event.inputs.ORANGEFOX_VERSION }}"
-          if_false: echo $FOX_VERSION
-
       - name: Unduh Magisk v31.1
         uses: robinraju/release-downloader@v1.8
         id: magisk_download
@@ -121,7 +119,7 @@ jobs:
       - name: Set Release name
         id: release_name
         run: |
-          echo "$FOX_VERSION" >> "$GITHUB_OUTPUT"
+          echo "Unofficial_a2corelte" >> "$GITHUB_OUTPUT"
 
       - name: Building OrangeFox
         run: |
@@ -129,8 +127,14 @@ jobs:
 
           set +e
           source build/envsetup.sh
-          ${{ steps.fox_release.outputs.value }}
           set -e
+
+          # Versioning baru OFRP
+          export OF_MAINTAINER="an5403498"
+          export FOX_MAINTAINER_PATCH_VERSION="1"
+
+          echo "Maintainer: $OF_MAINTAINER"
+          echo "Patch: $FOX_MAINTAINER_PATCH_VERSION"
 
           echo "=== Cek Magisk ==="
           ls -la "$GITHUB_WORKSPACE/Magisk"
@@ -140,15 +144,16 @@ jobs:
 
           if [ ! -f "$MAGISK_APK" ]; then
             echo "::error::Magisk v31.1 APK tidak ketemu!"
-            find "$GITHUB_WORKSPACE" -iname "*magisk*"
+            find "$GITHUB_WORKSPACE" -iname "*magisk*" -type f
             exit 1
           fi
 
-          # HANYA tes! Belum tentu valid sebagai OFRP addon
+          # EKSPERIMEN!
+          # Belum tentu ini valid sebagai OFRP addon
           cp -f "$MAGISK_APK" "$MAGISK_ZIP"
 
           if [ ! -f "$MAGISK_ZIP" ]; then
-            echo "::error::Gagal siapkan Magisk!"
+            echo "::error::Gagal siapkan Magisk ZIP!"
             exit 1
           fi
 
@@ -189,4 +194,4 @@ jobs:
           body: |
             Build: fox_${{ github.event.inputs.MANIFEST_BRANCH }}
             Device: ${{ github.event.inputs.DEVICE_TREE }}/tree/${{ github.event.inputs.DEVICE_TREE_BRANCH }}
-            Magisk: v31.1 (experimental)
+            Magisk: v31.1 experimental
