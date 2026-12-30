@@ -119,7 +119,7 @@ jobs:
       - name: Set Release name
         id: release_name
         run: |
-          echo "Unofficial_a2corelte" >> "$GITHUB_OUTPUT"
+          echo "value=Unofficial_a2corelte" >> "$GITHUB_OUTPUT"
 
       - name: Building OrangeFox
         run: |
