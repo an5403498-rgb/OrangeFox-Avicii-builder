@@ -129,7 +129,20 @@ jobs:
         source build/envsetup.sh
         ${{ steps.fox_release.outputs.value }}
         set -e
-        if [ -f ${GITHUB_WORKSPACE}/Magisk/Magisk-v26.3.zip ]; then
+        mkdir -p "$GITHUB_WORKSPACE/Magisk"
+        cd "$GITHUB_WORKSPACE/Magisk"
+        echo "=== Hasil Download ==="
+        ls -la
+        if [ ! -f "Magisk-v31.1.apk" ]; then
+        echo "::error::Magisk v31.1 tidak terunduh!"
+        exit 1
+        fi
+        # HANYA tes! Belum tentu valid untuk OFRP
+        cp -f "Magisk-v31.1.apk" "Magisk-v31.1.zip"
+        export FOX_USE_SPECIFIC_MAGISK_ZIP="$GITHUB_WORKSPACE/Magisk/Magisk-v31.1.zip"
+        echo "Pakai: $FOX_USE_SPECIFIC_MAGISK_ZIP"
+
+        cd $GITHUB_WORKSPACE/OrangeFox/fox_${{ github.event.inputs.MANIFEST_BRANCH }}
           export FOX_USE_SPECIFIC_MAGISK_ZIP=${GITHUB_WORKSPACE}/magisk/Magisk-v26.3.zip
         else
           cd ${GITHUB_WORKSPACE}/Magisk/ 
